@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Call</title>
+<style>
+:root{color-scheme:light}
+html,body{margin:0;background:#ffffff;color:#111111}
+body{font:30px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;box-sizing:border-box;text-align:center}
+#cap{font-weight:700;font-size:34px;max-width:22ch}
+#go{display:none;min-width:280px;padding:28px 44px;border-radius:22px;background:#0F5C2E;color:#ffffff;text-decoration:none;font-weight:700;font-size:36px}
+#go.au{background:#ffffff;color:#0b3d91;border:4px solid #0b3d91}
+#msg{font-size:26px;color:#222222;max-width:26ch;margin:0}
+</style>
+</head>
+<body>
+<div id="cap"></div>
+<a id="go" href="#"></a>
+<p id="msg"></p>
+<script>
+(function(){
+  var W_FAIL="That didn't open. I close this page and tap the button in my book again.";
+  var W_DONE="My call is done. I close this page to go back to my book.";
+  var cap=document.getElementById("cap"), go=document.getElementById("go"), msg=document.getElementById("msg");
+  var went=false, closing=false;
+  function fail(){ msg.textContent=W_FAIL; }
+  function b64u(s){ s=String(s).replace(/-/g,"+").replace(/_/g,"/"); while(s.length%4) s+="="; var b=atob(s), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+  function clean(v){ v=String(v||"").trim(); return v.indexOf("@")>=0? v.replace(/\s+/g,"") : v.replace(/[\s().\-]/g,""); }
+  var q={}, bad=false;
+  try{ String(location.hash||"").replace(/^#/,"").split("&").forEach(function(kv){ var i=kv.indexOf("="); if(i>0) q[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1)); }); }catch(e){ bad=true; }
+  // The key leaves the address bar right away.
+  try{ history.replaceState(null,"",location.pathname); }catch(e){}
+  if(bad){ fail(); return; }
+  if(!/^[A-Za-z0-9_-]{43}$/.test(q.k||"") || !/^[A-Za-z0-9]{2,12}$/.test(q.p||"") || !/^[fat]$/.test(q.c||"")){ fail(); return; }
+  if(!window.crypto || !crypto.subtle){ fail(); return; }
+  fetch("data.json",{cache:"no-store"}).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(all){
+    var d=all && all[q.p]; if(!d || !d.iv || !d.ct) throw 0;
+    return crypto.subtle.importKey("raw", b64u(q.k), "AES-GCM", false, ["decrypt"]).then(function(key){
+      return crypto.subtle.decrypt({name:"AES-GCM", iv:b64u(d.iv)}, key, b64u(d.ct));
+    });
+  }).then(function(buf){
+    var o=JSON.parse(new TextDecoder().decode(buf));
+    var f=clean(o.f), t=clean(o.t), href="";
+    if(q.c==="f" && f) href="facetime:"+f;
+    else if(q.c==="a" && f) href="facetime-audio:"+f;
+    else if(q.c==="t" && t) href="tel:"+t;
+    if(!href){ fail(); return; }
+    cap.textContent=String(o.cap||"");
+    go.textContent= q.c==="t"? "Call 📞" : "FaceTime 📹";
+    if(q.c!=="f") go.className="au";
+    go.setAttribute("href", href);
+    go.style.display="block";
+    go.addEventListener("click", function(){ went=true; });
+    setTimeout(function(){ went=true; try{ location.href=href; }catch(e){} }, 250);
+  }).catch(function(){ fail(); });
+  // Back from the call: this page closes itself, and her book is in front again.
+  document.addEventListener("visibilitychange", function(){
+    if(!went || closing || document.visibilityState!=="visible") return;
+    closing=true;
+    setTimeout(function(){ try{ window.close(); }catch(e){} setTimeout(function(){ closing=false; if(!document.hidden){ go.style.display="none"; cap.textContent=""; msg.textContent=W_DONE; } }, 900); }, 600);
+  });
+})();
+</script>
+</body>
+</html>
