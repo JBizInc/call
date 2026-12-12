@@ -52,8 +52,7 @@ body{font:30px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif
     go.textContent= q.c==="t"? "Call 📞" : "FaceTime 📹";
     if(q.c!=="f") go.className="au";
     go.setAttribute("href", href);
-    go.style.display="block";
-    go.addEventListener("click", function(){ went=true; });
+    // No link on the front: the call box opens by itself and the button stays hidden.
     setTimeout(function(){ went=true; try{ location.href=href; }catch(e){} }, 250);
   }).catch(function(){ fail(); });
   // Back from the call: this page closes itself, and her book is in front again.
